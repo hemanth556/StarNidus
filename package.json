@@ -1,0 +1,28 @@
+{
+  "name": "devtinder",
+  "version": "1.0.0",
+  "description": "��#\u0000 \u0000D\u0000e\u0000v\u0000T\u0000i\u0000n\u0000d\u0000e\u0000r\u0000\r\u0000 \u0000",
+  "main": "src/app.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "nodemon src/app.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hemanth556/DevTinder.git"
+  },
+  "keywords": [
+    "nodejs",
+    "javascript"
+  ],
+  "author": "Hemanth",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/hemanth556/DevTinder/issues"
+  },
+  "homepage": "https://github.com/hemanth556/DevTinder#readme",
+  "dependencies": {
+    "express": "^5.2.1",
+    "nodemon": "^3.1.14"
+  }
+}
