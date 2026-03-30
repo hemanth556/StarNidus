@@ -3,17 +3,21 @@ const {userAuth}=require("./Midleware/userAuth")
 const {adminAuth}=require("./Midleware/adminAuth")
 const app = express()
 
-app.use("/user",userAuth)
-// app.use("/admin",adminAuth) or use it in app.get 
+app.get("/user",(req,res)=>{
+    try {
+        res.status(200).send("welcome user")
+    } catch (error) {
+        res.status(500).send("Internal Server Error")
+    }
+})
 
-app.get("/user/getData",(req,res)=>{
-    res.status(200).send("user Data")
+app.get("/admin",(req,res)=>{
+    throw new Error("something went wrong")
 })
-app.get("/user/delteData",(req,res)=>{
-    res.status(200).send("data deleted")
-})
-app.get("/admin/getData", adminAuth,(req,res)=>{
-    res.status(200).send("admin data")
+app.use("/",(err,req,res,next)=>{
+    if(err){
+        res.status(500).send("Internal Server Error")
+    }
 })
 
 
