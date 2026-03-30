@@ -3,29 +3,24 @@ const express = require("express")
 const app = express()
 
 app.use("/user",(req,res,next)=>{
-    console.log("firsthandler")
-    // res.send("hello world")
-    // next()
-
-    
-    //  next()
-    //  res.send("hello world")
-
-    next()
-},
-(req,res,next)=>{
-    console.log("2nd handler")
-    next()
-},
-(req,res,next)=>{
-    console.log("third thandler")
-    // res.send("hello baccho")
-    next()
+    const token = "xyz"
+    const isAuthorized = token==="xyzk"
+    if(!isAuthorized){
+        res.status(401).send("unAuthorized sale")
+    }
+    else{
+        next()
+    }
 })
 
-
-app.use("/user",(req,res)=>{
-    res.send("hello")
+app.get("/user/getData",(req,res)=>{
+    res.status(200).send("user Data")
+})
+app.get("/user/delteData",(req,res)=>{
+    res.status(200).send("data deleted")
+})
+app.get("/admin/getData",(req,res)=>{
+    res.status(200).send("admin data")
 })
 
 
