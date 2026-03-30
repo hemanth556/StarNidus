@@ -1,17 +1,10 @@
 const express = require("express")
-
+const {userAuth}=require("./Midleware/userAuth")
+const {adminAuth}=require("./Midleware/adminAuth")
 const app = express()
 
-app.use("/user",(req,res,next)=>{
-    const token = "xyz"
-    const isAuthorized = token==="xyzk"
-    if(!isAuthorized){
-        res.status(401).send("unAuthorized sale")
-    }
-    else{
-        next()
-    }
-})
+app.use("/user",userAuth)
+// app.use("/admin",adminAuth) or use it in app.get 
 
 app.get("/user/getData",(req,res)=>{
     res.status(200).send("user Data")
@@ -19,7 +12,7 @@ app.get("/user/getData",(req,res)=>{
 app.get("/user/delteData",(req,res)=>{
     res.status(200).send("data deleted")
 })
-app.get("/admin/getData",(req,res)=>{
+app.get("/admin/getData", adminAuth,(req,res)=>{
     res.status(200).send("admin data")
 })
 
