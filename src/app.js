@@ -18,6 +18,32 @@ app.post("/signup",async(req,res)=>{
     }
 })
 
+app.get("/byMail",async(req,res)=>{
+    try {
+        const user = await User.findOne(req.body)
+        if(user.length<=0){
+            res.status(404).send("user not found")
+        }else{
+        console.log(user)
+        res.status(200).send(user)
+        }
+    } catch (error) {
+        console.log(error)
+        res.status(400).send("server error")
+    }
+})
+
+
+app.get("/getUsers",async(req,res)=>{
+    try {
+      const userData = await User.find({})
+      console.log(userData)
+      res.status(200).send(userData)
+    } catch (error) {
+        res.status(400).send("server error")
+    }
+})
+
 
 
 
