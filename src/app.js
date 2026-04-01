@@ -1,24 +1,36 @@
 const express = require("express")
 const {userAuth}=require("./Midleware/userAuth")
 const {adminAuth}=require("./Midleware/adminAuth")
+const {connectDb}=require("./Config/database")
+const User=require("./models/user")
 const app = express()
 
-app.get("/user",(req,res)=>{
+app.use(express.json())
+app.post("/signup",async(req,res)=>{
     try {
-        res.status(200).send("welcome user")
+
+        const userData = new User(req.body)
+        await userData.save()
+        res.status(200).send("ok")
     } catch (error) {
-        res.status(500).send("Internal Server Error")
-    }
-})
-
-app.get("/admin",(req,res)=>{
-    throw new Error("something went wrong")
-})
-app.use("/",(err,req,res,next)=>{
-    if(err){
-        res.status(500).send("Internal Server Error")
+        console.log(error)
+        res.status(400).send("error kano")
     }
 })
 
 
-app.listen(1815,()=>console.log("Server Started Succsefully"))
+
+
+connectDb()
+  .then(() => {
+    console.log("connected to db")
+
+    app.listen(1815, () => {
+      console.log("Server Started Successfully")
+    })
+  })
+  .catch((err) => {
+    console.log("failed to connect db")
+    console.log(err)
+  })
+    
