@@ -60,6 +60,29 @@ app.delete("/deleteUser",async(req,res)=>{
 
 app.patch("/updateUser",async(req,res)=>{
     try {
+       
+
+        //only these fields allowed emailId is not allowed and other xyz(field not in schema mongoose anyway ignore it but still)
+           const body = req.body
+           const allowedUpdate=[
+            "firstName",
+            "lastName",
+            "skills",
+            "photourl",
+            "about",
+            "password"
+           ]
+
+           //it will check whether that fields are included in allowed update
+
+           const isAllowedToUpdate = Object.keys(body).every((k)=>allowedUpdate.includes(k))
+          
+           if(!isAllowedToUpdate){
+            throw new Error("invalid field update")
+            
+           }
+
+
         const user = await User.updateOne({"lastName":"Hemanth"},req.body)
         if(!user){
           res.status(404).send("user not found")
@@ -68,7 +91,7 @@ app.patch("/updateUser",async(req,res)=>{
             res.status(200).send("user updated")
         }
     } catch (error) {
-         res.status(400).send("internal error")
+         res.status(400).send(error.message)
     }
 })
 
