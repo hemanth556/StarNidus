@@ -14,7 +14,7 @@ app.post("/signup",async(req,res)=>{
         res.status(200).send("ok")
     } catch (error) {
         console.log(error)
-        res.status(400).send("error kano")
+        res.status(400).send(error.message)
     }
 })
 
@@ -29,7 +29,7 @@ app.get("/byMail",async(req,res)=>{
         }
     } catch (error) {
         console.log(error)
-        res.status(400).send("server error")
+        res.status(400).send(error)
     }
 })
 

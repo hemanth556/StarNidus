@@ -11,18 +11,39 @@ const userSchema = new mongoose.Schema({
     },
     emailId:{
         type:String,
-        required:true
+        required:true,
+        lowercase:true,
+        unique:true,
+        trim:true
     },
     password:{
         type:String,
         required:true
     },
     age:{
-        type:Number
+        type:Number,
+        min:18,
+        
     },
     gender:{
-        type:String
+        type:String,
+        lowercase:true,
+        enum:["male","female","others"]
+    },
+    photoUrl:{
+        type:String,
+        default:"abcdefgh"
+    },
+    skills:{
+        type:[String]
+    },
+    about:{
+        type:String,
+        maxLength:50,
+
     }
+},{
+    timestamps:true
 })
 
 
