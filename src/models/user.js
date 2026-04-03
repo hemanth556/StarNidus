@@ -1,4 +1,5 @@
 const mongoose = require("mongoose")
+const validator = require("validator")
 
 const userSchema = new mongoose.Schema({
     firstName:{
@@ -14,7 +15,16 @@ const userSchema = new mongoose.Schema({
         required:true,
         lowercase:true,
         unique:true,
-        trim:true
+        trim:true,
+        validate(value){
+            const isEmail = validator.isEmail(value)
+
+            if(!isEmail){
+                throw new Error("Invalid email Adress")
+
+            }
+
+        }
     },
     password:{
         type:String,
@@ -32,7 +42,15 @@ const userSchema = new mongoose.Schema({
     },
     photoUrl:{
         type:String,
-        default:"abcdefgh"
+       
+        validate(value){
+            const isURL = validator.isURL(value)
+
+            if(!isURL){
+                throw new Error("invalid photo URL")
+            }
+
+        }
     },
     skills:{
         type:[String]

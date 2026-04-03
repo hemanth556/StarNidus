@@ -1,17 +1,57 @@
 const express = require("express")
+const bcrypt = require("bcrypt")
 const {userAuth}=require("./Midleware/userAuth")
 const {adminAuth}=require("./Midleware/adminAuth")
 const {connectDb}=require("./Config/database")
 const User=require("./models/user")
+
 const app = express()
 
 app.use(express.json())
 app.post("/signup",async(req,res)=>{
     try {
 
-        const userData = new User(req.body)
+        const {firstName,lastName,emailId,password}= req.body;
+
+        //password Encryption
+        const hashedPassword = await bcrypt.hash(password,10)
+
+        const userData = new User({
+            firstName,lastName,emailId,password:hashedPassword
+        })
         await userData.save()
         res.status(200).send("ok")
+    } catch (error) {
+        console.log(error)
+        res.status(400).send(error.message)
+    }
+})
+
+app.post("/login",async(req,res)=>{
+    try {
+
+        const {emailId,password}= req.body;
+         
+
+        if(!emailId||!password){
+            throw new Error("all fields are required")
+        }
+
+        const user = await User.findOne({emailId})
+        if(!user){
+            throw new Error("invalid email or password")
+        }
+
+        const userPassword = user.password
+
+
+        //password comparision
+        const isValidUser = await bcrypt.compare(password,userPassword)
+         if(!isValidUser){
+            throw new Error("inValid email or password")
+         }
+      
+        res.status(200).send("login successfully")
     } catch (error) {
         console.log(error)
         res.status(400).send(error.message)
@@ -83,7 +123,7 @@ app.patch("/updateUser",async(req,res)=>{
            }
 
 
-        const user = await User.updateOne({"lastName":"Hemanth"},req.body)
+        const user = await User.updateOne({"lastName":"Hemanth"},req.body,{runValidators:true})
         if(!user){
           res.status(404).send("user not found")
         }else{
