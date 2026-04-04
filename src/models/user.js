@@ -1,5 +1,6 @@
 const mongoose = require("mongoose")
 const validator = require("validator")
+const bcrypt = require("bcrypt")
 
 const userSchema = new mongoose.Schema({
     firstName:{
@@ -64,6 +65,16 @@ const userSchema = new mongoose.Schema({
     timestamps:true
 })
 
+
+userSchema.methods.printName = function(){
+    console.log("from schema method  : ",this.firstName + " " + this.lastNam)
+}
+userSchema.methods.validatePassword = async function(userSentPassword){
+    
+    const isValidPassword = await bcrypt.compare(userSentPassword,this.password)
+
+    return isValidPassword
+}
 
 const User = mongoose.model("user",userSchema)
 

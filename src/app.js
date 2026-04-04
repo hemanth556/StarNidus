@@ -48,9 +48,9 @@ app.post("/login",async(req,res)=>{
 
         const userPassword = user.password
 
-
+        console.log(user)
         //password comparision
-        const isValidUser = await bcrypt.compare(password,userPassword)
+        const isValidUser = user.validatePassword(userPassword)
          if(!isValidUser){
             throw new Error("inValid email or password")
          }
@@ -58,8 +58,8 @@ app.post("/login",async(req,res)=>{
 
          //create a token usein jwt
 
-         const token = await jwt.sign({_id:user._id},process.env.JWT_SECRETE_KEY,{expireIn:"1d"})
-         console.log(token)
+         const token = await jwt.sign({_id:user._id},process.env.JWT_SECRETE_KEY)
+        
 
 
          //store/send token to browser cookie
@@ -102,7 +102,7 @@ app.get("/byMail",async(req,res)=>{
         if(user.length<=0){
             res.status(404).send("user not found")
         }else{
-        console.log(user)
+       
         res.status(200).send(user)
         }
     } catch (error) {
@@ -115,7 +115,7 @@ app.get("/byMail",async(req,res)=>{
 app.get("/getUsers",async(req,res)=>{
     try {
       const userData = await User.find({})
-      console.log("deleted user",userData)
+     
       res.status(200).send(userData)
     } catch (error) {
         res.status(400).send("server error")
@@ -128,7 +128,7 @@ app.delete("/deleteUser",async(req,res)=>{
         if(!user){
             res.status(404).send("user not found")
         }else{
-        console.log(user)
+        
         res.status(200).send(user)
         }
     } catch (error) {
@@ -165,12 +165,22 @@ app.patch("/updateUser",async(req,res)=>{
         if(!user){
           res.status(404).send("user not found")
         }else{
-            console.log(user)
+           
             res.status(200).send("user updated")
         }
     } catch (error) {
          res.status(400).send(error.message)
     }
+})
+
+//using userSchema method to test it
+
+app.get("/printName",userAuth,async(req,res)=>{
+
+    const user =await User.findById(req.user._id)
+
+    user.printName()
+    res.send("ok")
 })
 
 
