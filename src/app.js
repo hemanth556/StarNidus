@@ -3,11 +3,15 @@ const bcrypt = require("bcrypt")
 const {userAuth}=require("./Midleware/userAuth")
 const {adminAuth}=require("./Midleware/adminAuth")
 const {connectDb}=require("./Config/database")
+const cookieParser = require("cookie-parser")
 const User=require("./models/user")
-
+require("dotenv").config()
+const jwt = require("jsonwebtoken")
 const app = express()
 
 app.use(express.json())
+app.use(cookieParser())
+
 app.post("/signup",async(req,res)=>{
     try {
 
@@ -51,10 +55,44 @@ app.post("/login",async(req,res)=>{
             throw new Error("inValid email or password")
          }
       
+
+         //create a token usein jwt
+
+         const token = await jwt.sign({_id:user._id},process.env.JWT_SECRETE_KEY,{expireIn:"1d"})
+         console.log(token)
+
+
+         //store/send token to browser cookie
+        res.cookie("token",token)
+ 
         res.status(200).send("login successfully")
     } catch (error) {
         console.log(error)
         res.status(400).send(error.message)
+    }
+})
+
+app.get("/profile",userAuth,async(req,res)=>{
+    try {
+
+        
+      
+        res.send(req.user)
+    } catch (error) {
+        res.status(400).send(error.message)
+    }
+})
+
+app.get("/feed",userAuth,async(req,res)=>{
+    try {
+        const feed = await User.find({})
+        if(feed.length<=0){
+            res.send("empty")
+        }else{
+            res.status(200).send(feed)
+        }
+    } catch (error) {
+        res.status(500).send("interror")
     }
 })
 
