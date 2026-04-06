@@ -6,7 +6,7 @@ const bcrypt = require("bcrypt")
 const profileRouter = express.Router()
 
 
-profileRouter.use(userAuth)
+
 
 
 profileRouter.get("/view",async(req,res)=>{
@@ -96,13 +96,23 @@ profileRouter.patch("/forgotpassword",async(req,res)=>{
 
         const hashedPassword = await bcrypt.hash(password,10)
 
-        await User.findByIdAndUpdate(userId,{
-            password:hashedPassword
-        })
+       const userData =  await User.findOne(userId)
+        if(!userData){
+            return res.status(400).send("invalid user")
+        }
+
+        userData.password = hashedPassword
+
+        const updateddata = await userData.save()
+
+
 
        
 
-        res.status(200).send("password updated successfully")
+        res.status(200).json({
+            message:"password updated successfuly",
+            data:updateddata
+        })
 
 
 

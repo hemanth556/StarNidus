@@ -6,9 +6,9 @@ const User = require("../models/user")
 
 const connectionRoute = express.Router()
 
-connectionRoute.use(userAuth)
 
 
+//show ignorance or interested connection request
 connectionRoute.post("/send/:status/:id",async(req,res)=>{
     try {
         const userId = req.user._id
@@ -48,7 +48,7 @@ connectionRoute.post("/send/:status/:id",async(req,res)=>{
         }
 
 
-        const allowedStatus = ["ignored","intrested"]
+        const allowedStatus = ["ignored","interested"]
         const isValidStatus = allowedStatus.includes(status)
         if(!isValidStatus){
             return res.status(400).send("invalid status")
@@ -70,6 +70,58 @@ connectionRoute.post("/send/:status/:id",async(req,res)=>{
     } catch (error) {
         res.status(500).send("ERROR : "+ error.message)
     }
+})
+
+
+
+//accept or reject the the connection
+
+connectionRoute.post("/received/:status/:id", async (req, res) => {
+  try {
+    const userId = req.user._id
+    const { status, id } = req.params
+
+    if (!status || !id) {
+      return res.status(400).send("invalid request")
+    }
+
+    const newStatus = status.toLowerCase()
+    const allowedStatus = ["accepted", "rejected"]
+
+    if (!allowedStatus.includes(newStatus)) {
+      return res.status(400).send("status invalid")
+    }
+
+    // ✅ check connection belongs to logged-in user
+    const connection = await ConnectionRequest.findOne({
+      _id: id,
+      toUserId: userId
+    })
+
+    if (!connection) {
+      return res.status(400).send("invalid connection request")
+    }
+
+    // ✅ allow only if still pending/interested
+    if (connection.status !== "interested") {
+      return res.status(400).send("request already handled")
+    }
+
+    // ✅ safe update
+    const updatedRes = await ConnectionRequest.findOneAndUpdate(
+      { _id: id, toUserId: userId },
+      { status: newStatus },
+      { new: true }
+    )
+
+    res.status(200).json({
+      message: "connection " + newStatus + " successfully",
+      data: updatedRes
+    })
+
+  } catch (error) {
+    res.status(500).send("ERROR : " + error.message)
+  }
 })
 
 
