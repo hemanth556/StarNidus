@@ -74,12 +74,15 @@ try {
 
     //create a token
     const token = jwt.sign({_id:user._id},process.env.JWT_SECRETE_KEY)
+
+   
+
     
     //sending a token in cookie
 
     res.cookie("token",token)
 
-    res.status(200).send("login Successful ")
+    res.status(200).json(user)
    
 } catch (error) {
     res.status(500).send("Error: "+ error.message)
@@ -92,6 +95,40 @@ authRouter.post("/logout",(req,res)=>{
         res.status(200).send("logout successfully")
     } catch (error) {
         res.status(500).send("Error: "+ error.message)
+    }
+})
+
+authRouter.patch("/forgotpassword",async(req,res)=>{
+    try {
+       
+        const {emailId,password}=req.body
+
+        const isStrongPassword = validator.isStrongPassword(password)
+        if(!isStrongPassword){
+           res.status(400).json({message:"password is not strong enough"})
+        }
+
+        const hashedPassword = await bcrypt.hash(password,10)
+
+       const userData =  await User.findOne({emailId})
+        if(!userData){
+            return res.status(400).send("invalid user")
+        }
+
+        userData.password = hashedPassword
+
+        const updateddata = await userData.save()
+
+
+
+       
+
+        res.status(200).json(userData)
+
+
+
+    } catch (error) {
+        res.status(500).send("ERROR : "+ error.message)
     }
 })
 

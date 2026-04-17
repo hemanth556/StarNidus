@@ -7,8 +7,14 @@ const profileRouter = require("./Routes/profileRouter")
 const connectionRoute = require("./Routes/connectionRequestRoutes")
 const feedRoute = require("./Routes/connectionFeedRoutes")
 const { userAuth } = require("./Midleware/userAuth")
+const cors = require("cors")
 const app = express()
 
+app.use(cors({
+  origin:"http://localhost:5173",
+  credentials:true,
+  methods:["GET","POST","PUT","PATCH"]
+}))
 app.use(express.json())
 app.use(cookieParser())
 
