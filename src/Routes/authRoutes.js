@@ -50,26 +50,27 @@ try {
 
 
     if(!emailId||!password){
-        return res.status(400).send("please enter all the details")
+        return res.status(400).json({message:"please enter all the details"})
     }
 
     const isEmailId = validator.isEmail(emailId)
 
     if(!isEmailId){
-        return res.status(400).send("In valid Credentials")
+        return res.status(400).json({message:"Invalid Credentials"})
     }
 
     const user = await User.findOne({emailId})
 
     if(!user){
-        return res.status(400).send("user not found")
+        return res.status(400).json({message:"user not found"})
     }
 
     //validate the  the password 
     const isValidpassword = await bcrypt.compare(password,user.password)
 
     if(!isValidpassword){
-       return res.status(400).send("In valid Credentials")
+       return res.status(400).json({message:"Invalid Credentials"})
+    
     }
 
     //create a token
@@ -85,7 +86,7 @@ try {
     res.status(200).json(user)
    
 } catch (error) {
-    res.status(500).send("Error: "+ error.message)
+    res.status(500).json({message: error.message})
 }
 })
 

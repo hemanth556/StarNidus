@@ -12,25 +12,61 @@ const feedRoute = express.Router()
 feedRoute.get("/getRequests",async(req,res)=>{
     try {
         const userId = req.user._id
-        //status must be interested because we want to show only the interested request not the ignored request
-        const recivedRequest = await ConnectionRequest.find({toUserId:userId,status:"interested"}).select("_id fromUserId").populate("fromUserId", ["firstName","lastName","photoUrl","skills","about","age","gender","emailId"])
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 10;
 
-        if(recivedRequest.length===0){
-            return res.status(200).json({
-                message:"No recived requests"
-            })
-        }
+       
+        const finalLimit = Math.min(limit,50)
+        const calPage = (page-1)*finalLimit
+        
+        //status must be interested because we want to show only the interested request not the ignored request
+       const receivedRequests = await ConnectionRequest.find({
+       toUserId: userId,
+       status: "interested",
+      })
+      .skip(calPage)
+      .limit(finalLimit)
+      .select("_id fromUserId")
+      .populate("fromUserId", [
+        "firstName",
+        "lastName",
+        "photoUrl",
+        "skills",
+        "about",
+        "age",
+        "gender",
+        "emailId",
+        "dob",
+        "role"
+      ]);
+
+
+
+      
+  
+
+        const totalRequests = await ConnectionRequest.countDocuments({toUserId:userId,status:"interested"})
+        const totalPages = Math.ceil(totalRequests/finalLimit)
+        const hasMore = page < totalPages;
+
 
         //here inside fromUserId:gives populated data we need to send it no need of toUserId staus and all
         //when you populate on fromuserId just see the structure in postman how data will come
 
-        const data = recivedRequest.map((row)=>row.fromUserId)
+        const data = receivedRequests.map((row)=>row.fromUserId)
         res.status(200).json({
-            message:"Recived requests fetched successfully",
-            data:recivedRequest
-        })
+            message:
+                receivedRequests.length === 0
+                ? "No received requests"
+                : "Received requests fetched successfully",
+            data: receivedRequests,
+            totalRequests,
+            totalPages,
+            page,
+            hasMore,
+            });
     } catch (error) {
-        res.status(500).send('ERROR : '+ error.message)
+        res.status(500).json({message:error.message})
     }
 })
 
@@ -38,6 +74,11 @@ feedRoute.get("/getRequests",async(req,res)=>{
 feedRoute.get("/getConnections",async(req,res)=>{
     try {
         const userId = req.user._id
+        const page = parseInt(req.query.page)||1
+        const limit = parseInt(req.query.limit)||10
+        const finalLimit = Math.min(limit,50)
+        const calPage = (page-1)*finalLimit
+
         //status must be interested because we want to show only the interested request not the ignored request
         const connections = await ConnectionRequest.find({
             $or:[
@@ -45,15 +86,23 @@ feedRoute.get("/getConnections",async(req,res)=>{
                 {toUserId:userId}
             ],
             status:"accepted"
-        }).populate("fromUserId",["firstName","lastName","photoUrl","skills","about","age","gender","emailId"])
-           .populate("toUserId",["firstName","lastName","photoUrl","skills","about","age","gender","emailId"])
+        }).populate("fromUserId",["firstName","lastName","photoUrl","skills","about","age","gender","emailId","dob","role"])
+           .populate("toUserId",["firstName","lastName","photoUrl","skills","about","age","gender","emailId","dob","role"])
+           .skip(calPage).limit(finalLimit)
+
+            const totalConnections = await ConnectionRequest.countDocuments({
+            $or:[
+                {fromUserId:userId},
+                {toUserId:userId}
+            ],
+            status:"accepted"
+        })
+
+        const totalpages = Math.ceil(totalConnections/finalLimit)
+        const hasMore = page<totalpages
           
 
-         if(connections.length===0){
-            return res.status(200).json({
-                message:"No connections found"
-            })
-        }
+       
 
         //we need to send only the populated data of other user no need to send status and all
         const data = connections.map((row)=>{
@@ -65,11 +114,17 @@ feedRoute.get("/getConnections",async(req,res)=>{
         })
 
         res.status(200).json({
-            message:"connections fetched successfully",
-            data:data
+            message:
+        connections.length === 0
+          ? "No connections found"
+          : "connections  fetched successfully",
+            data:data,
+            page:page,
+            hasMore:hasMore,
+            totalConnections:totalConnections
         })
     } catch (error) {
-        res.status(500).send('ERROR : '+ error.message)
+        res.status(500).json({message:error.message})
     }
 })
 
@@ -119,7 +174,7 @@ feedRoute.get("/getFeed",async(req,res)=>{
             {
             $nin:Array.from(ignoreIds)
             }
-        }).select(["firstName","lastName","photoUrl","skills","about","age","gender","emailId"])
+        }).select(["firstName","lastName","photoUrl","skills","about","age","gender","emailId","location","dob","role"])
           .skip(calculatedSkip).limit(finalLimit)
        
            //total users for pagination if pagination component exist they need to show the total number of pages so we need to send total number of users in response and in frontend they will do totalUsers/limit to get total number of pages
@@ -135,12 +190,7 @@ feedRoute.get("/getFeed",async(req,res)=>{
         
 
 
-        if(myFeed.length<=0){
-            return res.status(404).json({
-                success:true,
-                message:"Empty feed"
-            })
-        }
+      
 
         res.status(200).json({
                 success:true,
