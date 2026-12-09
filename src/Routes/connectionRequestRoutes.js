@@ -1,7 +1,8 @@
 const express = require("express")
-const {userAuth}  = require("./../Midleware/userAuth")
 const ConnectionRequest = require("../models/connectionRequest")
 const User = require("../models/user")
+const { sendEmail } = require("../Config/email")
+const { renderEmail } = require("../Emails/renderEmail")
  
 
 const connectionRoute = express.Router()
@@ -67,6 +68,19 @@ connectionRoute.post("/send/:status/:id",async(req,res)=>{
             data:connectionData
         })
 
+        if (status === "interested") {
+            try {
+                await sendEmail(renderEmail({
+                    recipient: isValidToUser,
+                    subject: "New connection request on StarNidus",
+                    intro: `${req.user.firstName} sent you a connection request on StarNidus.`,
+                    nextStep: "Open Requests in StarNidus to review it."
+                }))
+            } catch (error) {
+                console.error("New connection request email failed:", error.message)
+            }
+        }
+
     } catch (error) {
         res.status(500).send("ERROR : "+ error.message)
     }
@@ -109,15 +123,35 @@ connectionRoute.post("/received/:status/:id", async (req, res) => {
 
     // ✅ safe update
     const updatedRes = await ConnectionRequest.findOneAndUpdate(
-      { _id: id, toUserId: userId },
+      { _id: id, toUserId: userId, status: "interested" },
       { status: newStatus },
       { new: true }
     )
+
+    if (!updatedRes) {
+      return res.status(400).send("request already handled")
+    }
 
     res.status(200).json({
       message: "connection " + newStatus + " successfully",
       data: updatedRes
     })
+
+    if (newStatus === "accepted") {
+      try {
+        const requester = await User.findById(updatedRes.fromUserId).select("emailId firstName")
+        if (requester) {
+          await sendEmail(renderEmail({
+            recipient: requester,
+            subject: "Your StarNidus connection request was accepted",
+            intro: `${req.user.firstName} accepted your connection request on StarNidus.`,
+            nextStep: "Open Connections in StarNidus to see your new connection."
+          }))
+        }
+      } catch (error) {
+        console.error("Connection accepted email failed:", error.message)
+      }
+    }
 
   } catch (error) {
     res.status(500).send("ERROR : " + error.message)

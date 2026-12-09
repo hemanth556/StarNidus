@@ -27,7 +27,7 @@ app.use("/connection",feedRoute)
 
 
 
-
+console.log("connecting DB")
 connectDb()
   .then(() => {
     console.log("connected to db")
@@ -38,6 +38,7 @@ connectDb()
   })
   .catch((err) => {
     console.log("failed to connect db")
-    console.log(err)
+    console.error(err)
+    process.exitCode = 1
   })
     
