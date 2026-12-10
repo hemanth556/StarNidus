@@ -12,18 +12,25 @@ const ConnectionRequestSchema = new mongoose.Schema({
         ref:"user",
         required:true
     },
+    pairKey: { type: String },
     status:{
         type:String,
         enum:{
             values:["ignored","interested","accepted","rejected"],
             message:`{VALUE} is incorrect status type`
         }
-    }
+    },
+    reminderSentAt: {
+    type: Date,
+    default: null
+}
 
 },{timestamps:true})
 
 //implementing index to avoid duplicate connection request between two users
 ConnectionRequestSchema.index({fromUserId:1,toUserId:1},{unique:true}) //this is compound ind
+ConnectionRequestSchema.index({ pairKey: 1 }, { unique: true, sparse: true })
+ConnectionRequestSchema.index({ toUserId: 1, status: 1 })
 
 
 //shema middleware to not allow duplicate connection request between two users
@@ -41,4 +48,4 @@ ConnectionRequestSchema.pre("save",async function(){
 
 const ConnectionRequest = mongoose.model("ConnectionRequests",ConnectionRequestSchema)
 
-module.exports=ConnectionRequest   
+module.exports = ConnectionRequest;

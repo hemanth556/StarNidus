@@ -36,7 +36,7 @@ function renderEmail({ recipient, subject, intro, nextStep }) {
                             <p style="margin:0 0 24px;color:#c4d0e5;font-size:16px;line-height:1.65;">${escapeHtml(intro)}</p>
                             <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#18243a" style="border-left:3px solid #56c8ff;border-radius:4px;">
                                 <tr>
-                                    <td style="padding:16px 18px;color:#e4efff;font-size:15px;line-height:1.6;">${escapeHtml(nextStep)}</td>
+                                    <td style="padding:16px 18px;color:#e4efff;font-size:15px;line-height:1.6;">${escapeHtml(nextStep).replace(/\r?\n/g, "<br />")}</td>
                                 </tr>
                             </table>
                             <p style="margin:26px 0 0;color:#c4d0e5;font-size:14px;line-height:1.5;">The StarNidus team</p>

@@ -1,9 +1,13 @@
 const express = require("express")
+const mongoose = require("mongoose")
 const { userAuth } = require('../Midleware/userAuth')
 const User = require("../models/user")
 const validator = require("validator")
 const bcrypt = require("bcrypt")
 const upload = require("../Midleware/multer")
+const { getPendingCelebration, profileWithCelebration } = require("../Utils/celebrationDates")
+const { publicProfileFields, getProfileStats, formatPublicProfile } = require("../Utils/profileOverview")
+const { getConnectionState } = require("../Utils/connectionState")
 const profileRouter = express.Router()
 
 
@@ -12,16 +16,56 @@ const profileRouter = express.Router()
 
 profileRouter.get("/view", async (req, res) => {
     try {
-        const user = req.user //user alredy comming from a middle ware
-
-        console.log(user)
-
-        res.status(200).send(user)
+        res.status(200).send(profileWithCelebration(req.user))
 
 
 
     } catch (error) {
         res.status(500).send("ERROR : " + error.message)
+    }
+})
+
+profileRouter.get("/people/:userId", async (req, res) => {
+    const { userId } = req.params
+    if (!mongoose.isObjectIdOrHexString(userId)) {
+        return res.status(404).json({ message: "Profile not found." })
+    }
+
+    try {
+        const id = new mongoose.Types.ObjectId(userId)
+        const own = id.equals(req.user._id)
+        const user = own
+            ? req.user
+            : await User.findById(id).select(publicProfileFields.join(" ")).lean()
+        if (!user) return res.status(404).json({ message: "Profile not found." })
+
+        res.set("Cache-Control", "private, no-store")
+        const [stats, connectionStatus] = await Promise.all([
+            getProfileStats(id),
+            own ? null : getConnectionState(req.user._id, id),
+        ])
+        return res.json({ profile: formatPublicProfile(user), stats, connectionStatus })
+    } catch (error) {
+        console.error("Loading developer profile failed", error)
+        return res.status(500).json({ message: "Could not load this profile." })
+    }
+})
+
+profileRouter.patch("/celebration/dismiss", async (req, res) => {
+    try {
+        const celebration = getPendingCelebration(req.user)
+        if (!celebration || celebration.id !== req.body?.id) {
+            return res.sendStatus(204)
+        }
+
+        const dismissed = {}
+        if (celebration.birthday) dismissed.birthdayPopupDismissedYear = celebration.year
+        if (celebration.anniversaryYears) dismissed.anniversaryPopupDismissedYear = celebration.year
+
+        await User.updateOne({ _id: req.user._id }, { $max: dismissed })
+        return res.sendStatus(204)
+    } catch (error) {
+        return res.status(500).json({ message: "Could not save the celebration dismissal" })
     }
 })
 
@@ -61,7 +105,8 @@ profileRouter.patch("/edit", upload.single("photoUrl"), async (req, res) => {
 
         console.log(updatedprofile)
 
-        res.status(200).json({ message: "profile updated successfully", data: updatedprofile })
+        const profile = updatedprofile && profileWithCelebration(updatedprofile.toObject())
+        res.status(200).json({ message: "profile updated successfully", data: profile })
     } catch (error) {
         res.status(500).json({
             message: "Internel server error",

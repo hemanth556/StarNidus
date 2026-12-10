@@ -35,6 +35,22 @@ const userSchema = new mongoose.Schema({
     type: Date,
    
   },
+birthdayEmailSentYear: {
+  type: Number,
+  default: null
+},
+anniversaryEmailSentYear: {
+  type: Number,
+  default: null
+},
+birthdayPopupDismissedYear: {
+  type: Number,
+  default: null
+},
+anniversaryPopupDismissedYear: {
+  type: Number,
+  default: null
+},
 
   gender: {
     type: String,

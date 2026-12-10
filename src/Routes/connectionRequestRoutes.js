@@ -1,90 +1,84 @@
 const express = require("express")
+const mongoose = require("mongoose")
 const ConnectionRequest = require("../models/connectionRequest")
 const User = require("../models/user")
 const { sendEmail } = require("../Config/email")
 const { renderEmail } = require("../Emails/renderEmail")
+const { connectionState, getConnectionState, relationshipFilter } = require("../Utils/connectionState")
  
 
 const connectionRoute = express.Router()
 
 
 
-//show ignorance or interested connection request
-connectionRoute.post("/send/:status/:id",async(req,res)=>{
-    try {
-        const userId = req.user._id
-        const {status,id}=req.params
-        if(!status||!id){
-            return res.status(400).send("missing status or id")
-        }
-        //cannot send request to ourself
-        if(userId.toString()===id.toString()){
-            return res.status(400).json({
-                message:"doesnt support self request"
-            })
-        }
+// A developer can send a request after previously passing on the same profile.
+connectionRoute.post("/send/:status/:id", async (req, res) => {
+  const sender = req.user._id;
+  const { status, id } = req.params;
+  if (!["ignored", "interested"].includes(status) || !mongoose.isObjectIdOrHexString(id)) {
+    return res.status(400).json({ message: "Choose a valid developer and request action." });
+  }
 
-        //whether the user for whom i am sending request is he exist
-        const isValidToUser =await User.findById(id)
+  const recipientId = new mongoose.Types.ObjectId(id);
+  if (recipientId.equals(sender)) return res.status(400).json({ message: "Choose another developer to connect with." });
 
-        if(!isValidToUser){
-            return res.status(400).json({
-                message:"Requesting to invalid user"
-            })
-        }
-
-        //we should be aable to send request only once A->B or B->A if a alredy sent b shound not send him again  so checking condition
-         
-        const isConnected = await ConnectionRequest.findOne({
-           $or:[
-             {fromUserId:userId,toUserId:id},
-             {fromUserId:id,toUserId:userId}
-           ]
-        })
-
-        if(isConnected){
-            return res.status(400).json({
-                message:"Connection request is alredy exist"
-            })
-        }
-
-
-        const allowedStatus = ["ignored","interested"]
-        const isValidStatus = allowedStatus.includes(status)
-        if(!isValidStatus){
-            return res.status(400).send("invalid status")
-        }
-
-        const newConnection = new ConnectionRequest({
-            fromUserId:userId,
-            toUserId:id,
-            status:status
-        })
-
-      const connectionData= await newConnection.save();
-
-        res.status(200).json({
-            message:req.user.firstName + " marked " + isValidToUser.firstName + " has " + status,
-            data:connectionData
-        })
-
-        if (status === "interested") {
-            try {
-                await sendEmail(renderEmail({
-                    recipient: isValidToUser,
-                    subject: "New connection request on StarNidus",
-                    intro: `${req.user.firstName} sent you a connection request on StarNidus.`,
-                    nextStep: "Open Requests in StarNidus to review it."
-                }))
-            } catch (error) {
-                console.error("New connection request email failed:", error.message)
-            }
-        }
-
-    } catch (error) {
-        res.status(500).send("ERROR : "+ error.message)
+  async function reportExisting(state) {
+    const current = state ?? await getConnectionState(sender, recipientId);
+    if (current === "request_sent" && status === "interested") {
+      return res.json({ message: "Connection request already sent.", connectionStatus: current });
     }
-})
+    return res.status(409).json({ message: "This connection has already been handled.", connectionStatus: current });
+  }
+
+  try {
+    const [recipient, existing] = await Promise.all([
+      User.findById(recipientId).select("firstName emailId").lean(),
+      ConnectionRequest.find(relationshipFilter(sender, recipientId)).lean(),
+    ]);
+    if (!recipient) return res.status(404).json({ message: "Developer not found." });
+
+    const state = connectionState(existing, sender);
+    if (state !== "none" || (status === "ignored" && existing.length)) return await reportExisting(state);
+
+    const pairKey = [String(sender), String(recipientId)].sort().join(":");
+    const fields = { fromUserId: sender, toUserId: recipientId, status, pairKey };
+    const previousPass = existing.find((row) => row.pairKey === pairKey)
+      ?? existing.find(({ fromUserId }) => String(fromUserId) === String(sender))
+      ?? existing[0];
+    const sentAt = new Date();
+    const request = previousPass
+      ? await ConnectionRequest.findOneAndUpdate(
+        { _id: previousPass._id, status: "ignored" },
+        { $set: { ...fields, createdAt: sentAt, updatedAt: sentAt, reminderSentAt: null } },
+        { returnDocument: "after", timestamps: false, overwriteImmutable: true }
+      )
+      : await ConnectionRequest.create(fields);
+    if (!request) return await reportExisting();
+
+    res.json({
+      message: status === "interested" ? "Connection request sent." : "Developer passed.",
+      connectionStatus: status === "interested" ? "request_sent" : "none",
+      data: request,
+    });
+
+    if (status === "interested") {
+      try {
+        await sendEmail(renderEmail({
+          recipient,
+          subject: "New connection request on StarNidus",
+          intro: `${req.user.firstName} sent you a connection request on StarNidus.`,
+          nextStep: "Open Requests in StarNidus to review it.",
+        }));
+      } catch (error) {
+        console.error("New connection request email failed:", error.message);
+      }
+    }
+  } catch (error) {
+    if (error.code === 11000) return reportExisting();
+    console.error("Sending connection request failed", error);
+    return res.status(500).json({ message: "Could not send the connection request." });
+  }
+});
 
 
 
@@ -125,7 +119,7 @@ connectionRoute.post("/received/:status/:id", async (req, res) => {
     const updatedRes = await ConnectionRequest.findOneAndUpdate(
       { _id: id, toUserId: userId, status: "interested" },
       { status: newStatus },
-      { new: true }
+      { returnDocument: "after" }
     )
 
     if (!updatedRes) {

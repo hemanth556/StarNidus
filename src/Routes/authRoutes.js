@@ -1,5 +1,6 @@
 const { sendEmail } = require("../Config/email")
 const { welcomeEmail } = require("../Emails/welcomeEmail")
+const { profileWithCelebration } = require("../Utils/celebrationDates")
 const express = require("express")
 const bcrypt = require("bcrypt")
 const User = require("./../models/user")
@@ -90,7 +91,7 @@ authRouter.post("/login", async (req, res) => {
 
         res.cookie("token", token)
 
-        res.status(200).json(user)
+        res.status(200).json(profileWithCelebration(user.toObject()))
 
     } catch (error) {
         res.status(500).json({ message: error.message })
