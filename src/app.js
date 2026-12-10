@@ -1,3 +1,4 @@
+require("dotenv").config()
 const express = require("express")
 const cron = require("node-cron")
 const mongoose = require("mongoose")
@@ -10,7 +11,6 @@ const {connectDb}=require("./Config/database")
 const cookieParser = require("cookie-parser")
 const authRouter = require("./Routes/authRoutes")
 const adminCompanyRouter = require("./Routes/adminCompanyRouter");
-require("dotenv").config()
 const profileRouter = require("./Routes/profileRouter")
 const publicJobRouter = require("./Routes/publicJobRouter");
 const publicBlogRouter = require("./Routes/publicBlogRouter");
@@ -26,37 +26,64 @@ const connectionPeopleRouter = require("./Routes/connectionPeopleRouter")
 const employerJobRouter = require("./Routes/employerJobRouter");
 const { userAuth } = require("./Midleware/userAuth")
 const cors = require("cors")
+const { createServer } = require("node:http")
+const { resolve } = require("node:path")
+const { attachChat } = require("./Services/chat/realtime")
+const chatRouter = require("./Routes/chatRouter")
 const app = express()
+const api = express.Router()
+const server = createServer(app)
+const frontendDist = process.env.FRONTEND_DIST_DIR && resolve(process.env.FRONTEND_DIST_DIR)
+const frontendOrigin = process.env.FRONTEND_ORIGIN || (frontendDist && process.env.RENDER_EXTERNAL_URL) || "http://localhost:5173"
+const realtimeChat = attachChat(server, frontendOrigin, frontendDist ? "/api/chat/socket" : "/chat/socket")
 
-app.use(cors({
-  origin:"http://localhost:5173",
+app.get("/healthz", (req, res) => {
+  const ready = mongoose.connection.readyState === mongoose.STATES.connected
+  res.status(ready ? 200 : 503).json({ status: ready ? "ok" : "database unavailable" })
+})
+
+api.use(cors({
+  origin:frontendOrigin,
   credentials:true,
   methods:["GET","POST","PUT","PATCH","DELETE"]
 }))
-app.use(express.json())
-app.use(cookieParser())
+api.use(express.json())
+api.use(cookieParser())
 
 
-app.use("/auth",authRouter)
-app.use("/jobs", publicJobRouter);
-app.use("/blogs", publicBlogRouter);
-app.use("/blogs", publicBlogComments);
-app.use("/projects", publicProjects);
-app.use("/collaborations", publicCollaborations);
-app.use(userAuth) //for all the routes which are comming after this middleware we need to be authenticated
-app.use("/blogs", blogRouter);
-app.use("/blogs", blogInteractions);
-app.use("/projects", projects);
-app.use("/collaborations", collaborations);
-app.use("/collaborations", collaborationRequests);
-app.use("/admin/companies", adminCompanyRouter);
-app.use("/jobs", jobApplicationRouter);
-app.use("/companies/:companyId/jobs", employerJobRouter);
-app.use("/profile",profileRouter)
-app.use("/companies", companyRouter);
-app.use("/request",connectionRoute)
-app.use("/connection",feedRoute)
-app.use("/connection",connectionPeopleRouter)
+api.use("/auth",authRouter)
+api.use("/jobs", publicJobRouter);
+api.use("/blogs", publicBlogRouter);
+api.use("/blogs", publicBlogComments);
+api.use("/projects", publicProjects);
+api.use("/collaborations", publicCollaborations);
+api.use(userAuth) //for all the routes which are comming after this middleware we need to be authenticated
+api.use("/blogs", blogRouter);
+api.use("/blogs", blogInteractions);
+api.use("/projects", projects);
+api.use("/collaborations", collaborations);
+api.use("/collaborations", collaborationRequests);
+api.use("/admin/companies", adminCompanyRouter);
+api.use("/jobs", jobApplicationRouter);
+api.use("/companies/:companyId/jobs", employerJobRouter);
+api.use("/profile",profileRouter)
+api.use("/companies", companyRouter);
+api.use("/request",connectionRoute)
+api.use("/connection",feedRoute)
+api.use("/connection",connectionPeopleRouter)
+api.use("/chat",chatRouter(realtimeChat))
+
+if (frontendDist) {
+  api.use((req, res) => res.status(404).json({ message: "API route not found." }))
+  app.use("/api", api)
+  app.use(express.static(frontendDist))
+  app.get(/.*/, (req, res, next) => {
+    if (!req.accepts("html") || /\.[^/]+$/.test(req.path)) return next()
+    return res.sendFile(resolve(frontendDist, "index.html"))
+  })
+} else {
+  app.use(api)
+}
 
 
 
@@ -111,7 +138,7 @@ cron.schedule("10 9 * * *", async () => {
     noOverlap: true
 })
 
-    app.listen(1815, () => {
+    server.listen(Number(process.env.PORT || 1815), "0.0.0.0", () => {
       console.log("Server Started Successfully")
     })
   })

@@ -8,6 +8,8 @@ const upload = require("../Midleware/multer")
 const { getPendingCelebration, profileWithCelebration } = require("../Utils/celebrationDates")
 const { publicProfileFields, getProfileStats, formatPublicProfile } = require("../Utils/profileOverview")
 const { getConnectionState } = require("../Utils/connectionState")
+const { getCollaborationPage } = require("../Utils/collaborationView")
+const { getProfileCollaborations } = require("../Utils/profileCollaborations")
 const profileRouter = express.Router()
 
 
@@ -49,6 +51,21 @@ profileRouter.get("/people/:userId", async (req, res) => {
         console.error("Loading developer profile failed", error)
         return res.status(500).json({ message: "Could not load this profile." })
     }
+})
+
+profileRouter.get("/people/:userId/collaborated", async (req, res) => {
+    const { userId } = req.params;
+    if (!mongoose.isObjectIdOrHexString(userId)) return res.status(404).json({ message: "Profile not found." });
+    const pagination = getCollaborationPage(req.query);
+    if (!pagination) return res.status(400).json({ message: "Choose a valid page." });
+
+    const id = new mongoose.Types.ObjectId(userId);
+    if (!id.equals(req.user._id) && !await User.exists({ _id: id })) {
+        return res.status(404).json({ message: "Profile not found." });
+    }
+
+    res.set("Cache-Control", "private, no-store");
+    return res.json(await getProfileCollaborations(id, pagination));
 })
 
 profileRouter.patch("/celebration/dismiss", async (req, res) => {

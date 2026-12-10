@@ -1,0 +1,1 @@
+import{u as e}from"./api_instance-BIK9jY1F.js";var t={backTo:`/home`,backLabel:`Back to home`,state:{fromHome:!0}};function n(){let{state:n}=e();return n?.fromHome===!0?t:null}export{n as t};

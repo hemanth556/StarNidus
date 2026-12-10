@@ -31,6 +31,7 @@ const ConnectionRequestSchema = new mongoose.Schema({
 ConnectionRequestSchema.index({fromUserId:1,toUserId:1},{unique:true}) //this is compound ind
 ConnectionRequestSchema.index({ pairKey: 1 }, { unique: true, sparse: true })
 ConnectionRequestSchema.index({ toUserId: 1, status: 1 })
+ConnectionRequestSchema.index({ fromUserId: 1, updatedAt: -1, _id: -1 })
 
 
 //shema middleware to not allow duplicate connection request between two users

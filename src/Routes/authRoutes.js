@@ -82,14 +82,19 @@ authRouter.post("/login", async (req, res) => {
         }
 
         //create a token
-        const token = jwt.sign({ _id: user._id }, process.env.JWT_SECRETE_KEY)
+        const token = jwt.sign({ _id: user._id }, process.env.JWT_SECRETE_KEY, { expiresIn: "7d" })
 
 
 
 
         //sending a token in cookie
 
-        res.cookie("token", token)
+        res.cookie("token", token, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            maxAge: 7 * 24 * 60 * 60 * 1000,
+        })
 
         res.status(200).json(profileWithCelebration(user.toObject()))
 
@@ -107,38 +112,8 @@ authRouter.post("/logout", (req, res) => {
     }
 })
 
-authRouter.patch("/forgotpassword", async (req, res) => {
-    try {
-
-        const { emailId, password } = req.body
-
-        const isStrongPassword = validator.isStrongPassword(password)
-        if (!isStrongPassword) {
-            res.status(400).json({ message: "password is not strong enough" })
-        }
-
-        const hashedPassword = await bcrypt.hash(password, 10)
-
-        const userData = await User.findOne({ emailId })
-        if (!userData) {
-            return res.status(400).send("invalid user")
-        }
-
-        userData.password = hashedPassword
-
-        const updateddata = await userData.save()
-
-
-
-
-
-        res.status(200).json(userData)
-
-
-
-    } catch (error) {
-        res.status(500).send("ERROR : " + error.message)
-    }
+authRouter.patch("/forgotpassword", (req, res) => {
+    res.status(410).json({ message: "Password reset is unavailable. Signed-in users can change their password in Settings." })
 })
 
 

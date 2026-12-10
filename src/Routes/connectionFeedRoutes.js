@@ -5,6 +5,27 @@ const User = require('../models/user')
 
 const feedRoute = express.Router()
 
+feedRoute.get("/sent-requests", async (req, res) => {
+    const page = Number(req.query.page ?? 1);
+    const pageSize = 12;
+    const offset = (page - 1) * pageSize;
+    if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(offset)) {
+        return res.status(400).json({ message: "Choose a valid page." });
+    }
+
+    res.set("Cache-Control", "private, no-store");
+    const requests = await ConnectionRequest.find({
+        fromUserId: req.user._id,
+        status: { $in: ["interested", "accepted", "rejected"] },
+    }).select("toUserId status updatedAt")
+        .sort({ updatedAt: -1, _id: -1 })
+        .skip(offset).limit(pageSize + 1)
+        .populate("toUserId", "firstName lastName photoUrl role")
+        .lean();
+
+    return res.json({ data: requests.slice(0, pageSize), page, hasMore: requests.length > pageSize });
+});
+
 
 
 //get all the connection who sent interested in you
